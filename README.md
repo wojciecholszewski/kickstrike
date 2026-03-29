@@ -19,7 +19,6 @@ Go to [Releases](../../releases) and download the binary for your OS. No install
 | OS | File |
 |----|------|
 | macOS (Apple Silicon) | `kickstrike-macos-arm64` |
-| macOS (Intel) | `kickstrike-macos-x64` |
 | Linux | `kickstrike-linux` |
 | Windows | `kickstrike-windows.exe` |
 
@@ -30,6 +29,8 @@ chmod +x kickstrike-macos-arm64
 ```
 
 **Windows:** just double-click `kickstrike-windows.exe`.
+
+**macOS Intel:** run from source (see below).
 
 ## Run from source
 

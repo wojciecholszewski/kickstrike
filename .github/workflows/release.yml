@@ -15,12 +15,13 @@ jobs:
         include:
           - os: macos-14
             name: macos-arm64
-          - os: macos-13
-            name: macos-x64
+            separator: ':'
           - os: ubuntu-latest
             name: linux
+            separator: ':'
           - os: windows-latest
             name: windows
+            separator: ';'
 
     runs-on: ${{ matrix.os }}
 
@@ -39,15 +40,8 @@ jobs:
           pyinstaller
           --onefile
           --name kickstrike-${{ matrix.name }}
-          --add-data "kickstarter_projects.csv:."
+          --add-data "kickstarter_projects.csv${{ matrix.separator }}."
           main.py
-
-      - name: Rename Windows binary
-        if: matrix.name == 'windows'
-        run: |
-          mv dist/kickstrike-windows.exe dist/kickstrike-windows-temp.exe
-          mv dist/kickstrike-windows-temp.exe dist/kickstrike-windows.exe
-        shell: bash
 
       - uses: actions/upload-artifact@v4
         with:
