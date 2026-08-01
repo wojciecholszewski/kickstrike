@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from data import Project, Stats, draw_offers
+from data import MIN_ODDS, Project, Stats, draw_offers
 
 STARTING_CAPITAL = 1_000.0
 MIN_STAKE = 10.0
@@ -14,6 +14,15 @@ DEFAULT_STAKE_PCT = 0.20
 # whatever its length. Sitting out every round is therefore a losing strategy,
 # but a long game is no more punishing than a short one.
 UPKEEP = {10: 15.0, 20: 8.0, 50: 3.0}
+
+# Endless runs have no fixed length to scale against, so costs are a slice of
+# capital instead, and the odds tighten as the market saturates. Without the
+# tightening there is never a reason to stop: a flat market compounds, so the
+# scoreboard would rank patience rather than judgement.
+ENDLESS = 0
+ENDLESS_UPKEEP_PCT = 0.005
+TIGHTENING_PER_ROUND = 0.001
+MIN_MARKET = 0.55
 
 
 @dataclass
@@ -41,15 +50,40 @@ class Game:
     round: int = 1
     passed: int = 0
     upkeep_paid: float = 0.0
+    cashed_out: bool = False
+    peak_capital: float = STARTING_CAPITAL
     history: list[Result] = field(default_factory=list)
 
     @property
+    def endless(self) -> bool:
+        return self.total_rounds == ENDLESS
+
+    @property
     def upkeep(self) -> float:
+        if self.endless:
+            return round(self.capital * ENDLESS_UPKEEP_PCT, 2)
         return UPKEEP.get(self.total_rounds, 8.0)
 
     @property
+    def market(self) -> float:
+        """Odds multiplier. Endless saturates; fixed-length runs never do."""
+        if not self.endless:
+            return 1.0
+        return max(MIN_MARKET, 1.0 - (self.round - 1) * TIGHTENING_PER_ROUND)
+
+    def odds(self, project: Project) -> float:
+        """Payout on this project right now, after any market saturation."""
+        return max(MIN_ODDS, round(self.stats.odds(project) * self.market, 2))
+
+    @property
+    def rounds_played(self) -> int:
+        return self.round - 1
+
+    @property
     def over(self) -> bool:
-        return self.round > self.total_rounds or self.bankrupt
+        if self.bankrupt or self.cashed_out:
+            return True
+        return not self.endless and self.round > self.total_rounds
 
     @property
     def bankrupt(self) -> bool:
@@ -77,15 +111,20 @@ class Game:
 
     def back(self, project: Project, stake: float) -> Result:
         stake = min(max(stake, MIN_STAKE), self.capital)
-        odds = self.stats.odds(project)
+        odds = self.odds(project)
         returned = stake * odds if project.funded else 0.0
         self.capital += returned - stake
+        self.peak_capital = max(self.peak_capital, self.capital)
         result = Result(project, stake, odds, returned)
         self.history.append(result)
         return result
 
     def skip(self) -> None:
         self.passed += 1
+
+    def cash_out(self) -> None:
+        """Walk away with what you have. Endless only — the point of the mode."""
+        self.cashed_out = True
 
     def rank(self) -> tuple[str, str]:
         if self.bankrupt:

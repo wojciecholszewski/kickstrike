@@ -59,11 +59,12 @@ A          back A with 20% of your capital
 A 400      back A with $400
 A 25%      back A with 25% of your capital
 S          pass this round
+X          cash out and bank your score (endless only)
 H          help
 Q          quit
 ```
 
-You start with $1,000 and pick a run of 10, 20 or 50 rounds. Back a funded project and your stake is multiplied by its odds; back a failed one and the stake is gone. Below $10 you are wiped out.
+You start with $1,000 and pick a run of 10, 20, 50 rounds or endless. Back a funded project and your stake is multiplied by its odds; back a failed one and the stake is gone. Below $10 you are wiped out.
 
 Every round charges a small running cost whether you play or not, scaled so that a whole game costs about 15% of your starting capital at any length. Waiting for a good card is a real option; waiting forever is not.
 
@@ -83,6 +84,26 @@ Yes, and it is measurable. Simulating 6,000 twenty-round runs at a flat 20% stak
 
 The house takes 3%, so betting at random bleeds slowly and betting badly bleeds fast. Reading the market wins — and reading the subcategory rather than just the category is most of the difference.
 
+## Endless
+
+No round limit. You stop when you decide to, with `X`.
+
+The catch is that **the market saturates**: every round the odds tighten by 0.1%, and after roughly 110 rounds even the best card on the table is a losing bet. Your edge has a shelf life. Running costs become a slice of your capital rather than a flat fee, so a big bankroll is expensive to sit on.
+
+That makes the exit the real decision. Same skilled player, 1,500 runs, only the stopping point changes:
+
+| when they stop | median | in profit | busted | top 10% |
+|---|---|---|---|---|
+| cash out at 40 rounds | $1,467 | 60% | 0% | $11,639 |
+| cash out at 80 rounds | **$1,686** | 60% | 2% | **$27,375** |
+| never stop | $74 | 22% | **39%** | $8,042 |
+
+Playing well and playing too long still ends in a wipeout four times out of ten. Go bust and you score nothing — the run is banked only if you cash out.
+
+## High scores
+
+Kept in `~/.kickstrike`, top 10 per mode, shown from the menu with `S`. Fixed-length runs are ranked by ROI; endless runs by the money you actually walked away with, so a short profitable exit beats a long one that ended in a bust.
+
 ## Data
 
 [Kickstarter Projects dataset](https://mavenanalytics.io/data-playground) — 374K campaigns, filtered to 326K with a decided outcome and a goal between $100 and $500K. Success rates and odds are computed from the full set at startup, so every number in the game is real.
@@ -96,6 +117,7 @@ First run parses the CSV in about two seconds and caches the result to `~/.kicks
 | `data.py` | loads the CSV, computes the historical rates and the odds |
 | `game.py` | game state — one decision per round, resolved immediately |
 | `main.py` | terminal UI and the round loop |
+| `scores.py` | local high scores in `~/.kickstrike` |
 | `test_kickstrike.py` | tests, including that skill still beats luck |
 
 ```bash
