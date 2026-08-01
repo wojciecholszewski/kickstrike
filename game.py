@@ -1,5 +1,7 @@
 """Game state. One decision per round, resolved immediately."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 from data import Project, Stats, draw_offers
