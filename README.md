@@ -1,6 +1,6 @@
 # KickStrike
 
-A CLI game where you play as an entrepreneur launching projects on Kickstarter. Pick the right projects, manage your budget, and try to multiply your capital — powered by **326,000+ real Kickstarter projects**.
+A CLI betting game played on **326,000 real Kickstarter campaigns**. Each round you see three projects that actually launched between 2009 and 2017. Back one. Find out immediately whether it got funded.
 
 ```
   ██╗  ██╗██╗ ██████╗██╗  ██╗
@@ -12,9 +12,26 @@ A CLI game where you play as an entrepreneur launching projects on Kickstarter. 
   S T R I K E
 ```
 
-## Download & Play
+## The idea
 
-Go to [Releases](../../releases) and download the binary for your OS. No installation needed.
+**The odds are set by the goal, and only the goal.** A $90,000 campaign pays about ×7 because most big campaigns miss; a $900 one pays about ×1.7.
+
+But the goal is not the only thing that decides whether a campaign gets funded. Four other things on the card decide it too, and the odds know nothing about any of them:
+
+| signal | best | worst |
+|---|---|---|
+| subcategory | Indie Rock 68%, Tabletop Games 67% | Apps 7%, Web 8% |
+| campaign length | under 20 days 50% | 46–60 days 28% |
+| country | United States 42% | Germany 27% |
+| year | 2011 was 51% | 2015 was 32% |
+
+That gap is the entire game: **find the projects the odds are underrating.** Note that Technology as a whole gets funded 24% of the time — but that averages Gadgets together with Apps at 7%, which is why the subcategory on each card is the single most valuable thing on it.
+
+After every round you get a reality check — the real historical rate you could have used — plus which of the three offers was actually the best value.
+
+## Download & play
+
+Grab a binary from [Releases](../../releases). No installation.
 
 | OS | File |
 |----|------|
@@ -22,60 +39,70 @@ Go to [Releases](../../releases) and download the binary for your OS. No install
 | Linux | `kickstrike-linux` |
 | Windows | `kickstrike-windows.exe` |
 
-**macOS/Linux:** after downloading, make it executable and run:
 ```bash
-chmod +x kickstrike-macos-arm64
-./kickstrike-macos-arm64
+chmod +x kickstrike-macos-arm64 && ./kickstrike-macos-arm64
 ```
-
-**Windows:** just double-click `kickstrike-windows.exe`.
-
-**macOS Intel:** run from source (see below).
 
 ## Run from source
 
-Requires Python 3.10+. No external dependencies.
+Python 3.10+, no dependencies.
 
 ```bash
 git clone https://github.com/wojciecholszewski/kickstrike.git
-cd kickstrike
-python3 main.py
+cd kickstrike && python3 main.py
 ```
 
-## How to play
-
-Each round you see 3 project ideas (real Kickstarter data). You choose which to launch and how much to invest (10-30% of the project goal).
+## Commands
 
 ```
-> A          launch project A (default 20%)
-> A 10       launch project A, invest 10%
-> B 30       launch project B, invest 30%
-> A 15, B 10 launch both at once
-> S          skip round
-> H          help
-> Q          quit
+A          back A with 20% of your capital
+A 400      back A with $400
+A 25%      back A with 25% of your capital
+S          pass this round
+H          help
+Q          quit
 ```
 
-**Investment risk/reward:**
-- 10% = low risk, 0.5x profit multiplier
-- 20% = standard, 1x profit multiplier
-- 30% = aggressive, 1.5x profit multiplier
+You start with $1,000 and pick a run of 10, 20 or 50 rounds. Back a funded project and your stake is multiplied by its odds; back a failed one and the stake is gone. Below $10 you are wiped out.
 
-Results come in after 1-3 rounds. If the project succeeds, you get your investment back plus a share of the surplus. If it fails, you lose everything you put in.
+Every round charges a small running cost whether you play or not, scaled so that a whole game costs about 15% of your starting capital at any length. Waiting for a good card is a real option; waiting forever is not.
 
-## Game features
+The end screen scores you category by category — how often your picks got funded versus how often that category really does. That is the readout of whether you learned anything.
 
-- **326K+ real projects** from Kickstarter (2009-2017)
-- **Random events** between rounds (TechCrunch articles, broken laptops, angel investors...)
-- **Resolution twists** — 25% chance of a twist modifying your profit (Viral TikTok ×1.5, Production Problems ×0.5...)
-- **Hot category** — a trending category appears every 5 rounds with +25% profit bonus
-- **~60% of projects fail** — the game is hard, just like real entrepreneurship
-- **4 languages** — English, Polish, Spanish, German
-- **Ranks** — from Bankrupt to Unicorn Hunter
+## Does skill actually matter?
+
+Yes, and it is measurable. Simulating 6,000 twenty-round runs at a flat 20% stake:
+
+| player | median finish | runs in profit |
+|---|---|---|
+| reads every signal | $1,428 | 62% |
+| reads category only | $1,059 | 52% |
+| sits out every round | $840 | 0% |
+| picks blind | $360 | 21% |
+| chases the long odds | $62 | 2% |
+
+The house takes 3%, so betting at random bleeds slowly and betting badly bleeds fast. Reading the market wins — and reading the subcategory rather than just the category is most of the difference.
 
 ## Data
 
-The game uses the [Kickstarter Projects dataset](https://mavenanalytics.io/data-playground) (374K projects, filtered to 326K with valid success/fail outcomes and goals $100-$500K).
+[Kickstarter Projects dataset](https://mavenanalytics.io/data-playground) — 374K campaigns, filtered to 326K with a decided outcome and a goal between $100 and $500K. Success rates and odds are computed from the full set at startup, so every number in the game is real.
+
+First run parses the CSV in about two seconds and caches the result to `~/.kickstrike-cache`; after that it starts in under half a second. Delete the file to force a reparse.
+
+## Layout
+
+| file | what it does |
+|---|---|
+| `data.py` | loads the CSV, computes the historical rates and the odds |
+| `game.py` | game state — one decision per round, resolved immediately |
+| `main.py` | terminal UI and the round loop |
+| `test_kickstrike.py` | tests, including that skill still beats luck |
+
+```bash
+python3 -m unittest -v
+```
+
+Most tests build a synthetic pool and run without the dataset; the balance tests need the real CSV and skip without it.
 
 ## License
 
