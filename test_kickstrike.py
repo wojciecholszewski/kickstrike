@@ -6,13 +6,18 @@ The balance test at the bottom needs the real data and is skipped without it.
 
 from __future__ import annotations
 
+import json
+import pathlib
 import random
+import tempfile
 import unittest
 
 import main
 from data import (DATA_PATH, MIN_ODDS, MAX_ODDS, Project, Stats, days_bracket,
                   draw_offers, goal_bracket)
-from game import MIN_STAKE, STARTING_CAPITAL, UPKEEP, Game
+import scores
+from game import (ENDLESS, MIN_MARKET, MIN_STAKE, STARTING_CAPITAL, UPKEEP,
+                  Game)
 
 
 def make_project(**kwargs) -> Project:
@@ -222,6 +227,121 @@ class TestInputParsing(unittest.TestCase):
     def test_rejects_unknown_letter_and_junk(self):
         for raw in ("Z", "", "   ", "AB", "A abc", "hello"):
             self.assertIsNone(self.parse(raw), raw)
+
+
+class TestEndless(unittest.TestCase):
+    def setUp(self):
+        pool = make_pool()
+        self.game = Game(pool, Stats.compute(pool), total_rounds=ENDLESS)
+
+    def test_endless_never_ends_on_round_count(self):
+        self.game.round = 10_000
+        self.assertFalse(self.game.over)
+
+    def test_cash_out_ends_it(self):
+        self.game.cash_out()
+        self.assertTrue(self.game.over)
+        self.assertTrue(self.game.cashed_out)
+
+    def test_bankruptcy_still_ends_it(self):
+        self.game.capital = 0.0
+        self.assertTrue(self.game.over)
+
+    def test_odds_tighten_as_the_market_saturates(self):
+        project = make_project(goal=1_000.0)
+        opening = self.game.odds(project)
+        self.game.round = 101
+        self.assertLess(self.game.odds(project), opening)
+
+    def test_tightening_bottoms_out(self):
+        self.game.round = 100_000
+        self.assertEqual(self.game.market, MIN_MARKET)
+
+    def test_edge_really_does_expire(self):
+        """The mode's whole point: eventually no bet is worth making."""
+        good = make_project(category="Games", subcategory="Tabletop Games")
+        self.game.round = 1
+        self.assertGreater(self.game.stats.estimate(good) * self.game.odds(good), 1.0)
+        self.game.round = 400
+        self.assertLess(self.game.stats.estimate(good) * self.game.odds(good), 1.0)
+
+    def test_fixed_length_runs_never_tighten(self):
+        pool = make_pool()
+        fixed = Game(pool, Stats.compute(pool), total_rounds=20)
+        fixed.round = 19
+        self.assertEqual(fixed.market, 1.0)
+
+    def test_upkeep_is_a_slice_of_capital(self):
+        self.game.capital = 10_000.0
+        self.assertAlmostEqual(self.game.upkeep, 50.0)
+
+    def test_peak_capital_survives_a_later_loss(self):
+        self.game.back(make_project(funded=True, goal=1_000.0), 500.0)
+        high = self.game.peak_capital
+        self.game.back(make_project(funded=False), self.game.capital)
+        self.assertEqual(self.game.peak_capital, high)
+        self.assertGreater(high, self.game.capital)
+
+
+class TestScores(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.original = scores.SCORE_FILE
+        scores.SCORE_FILE = pathlib.Path(self.tmp.name) / "scores.json"
+        self.addCleanup(lambda: setattr(scores, "SCORE_FILE", self.original))
+
+    def test_mode_of(self):
+        self.assertEqual(scores.mode_of(20), "20")
+        self.assertEqual(scores.mode_of(ENDLESS), scores.ENDLESS)
+
+    def test_missing_file_is_not_an_error(self):
+        self.assertEqual(scores.load(), [])
+        self.assertIsNone(scores.best("20"))
+
+    def test_corrupt_file_is_not_an_error(self):
+        scores.SCORE_FILE.write_text("{not json at all")
+        self.assertEqual(scores.load(), [])
+
+    def test_records_and_ranks_by_roi(self):
+        scores.record("20", 20, 1_200.0, 20.0, "Sharp Eye")
+        place = scores.record("20", 20, 1_800.0, 80.0, "Sharp Eye")
+        self.assertEqual(place, 1)
+        self.assertEqual(scores.best("20")["roi"], 80.0)
+
+    def test_endless_ranks_by_capital_not_roi(self):
+        scores.record(scores.ENDLESS, 200, 5_000.0, 400.0, "Angel", True)
+        scores.record(scores.ENDLESS, 12, 9_000.0, 800.0, "Angel", True)
+        self.assertEqual(scores.best(scores.ENDLESS)["capital"], 9_000.0)
+
+    def test_modes_are_kept_separate(self):
+        scores.record("10", 10, 5_000.0, 400.0, "Angel")
+        scores.record("20", 20, 1_100.0, 10.0, "Even")
+        self.assertEqual(len(scores.for_mode("10")), 1)
+        self.assertEqual(scores.best("20")["capital"], 1_100.0)
+
+    def test_board_is_capped(self):
+        for i in range(scores.KEEP_PER_MODE + 8):
+            scores.record("20", 20, 1_000.0 + i, float(i), "Even")
+        self.assertEqual(len(scores.for_mode("20", limit=99)),
+                         scores.KEEP_PER_MODE)
+
+    def test_a_bad_run_misses_a_full_board(self):
+        for i in range(scores.KEEP_PER_MODE):
+            scores.record("20", 20, 5_000.0 + i, 400.0 + i, "Angel")
+        self.assertEqual(scores.record("20", 20, 12.0, -98.8, "Wiped Out"), 0)
+
+    def test_migrates_the_v1_format(self):
+        """v1 stored one ROI per length; capital is recoverable from it."""
+        scores.SCORE_FILE.write_text(json.dumps({"10": 42.0, "20": -30.0}))
+        runs = {r["mode"]: r for r in scores.load()}
+        self.assertAlmostEqual(runs["10"]["capital"], 1_420.0)
+        self.assertAlmostEqual(runs["20"]["capital"], 700.0)
+
+    def test_migrated_scores_survive_a_new_record(self):
+        scores.SCORE_FILE.write_text(json.dumps({"20": 90.0}))
+        scores.record("20", 20, 1_100.0, 10.0, "Even")
+        self.assertEqual(scores.best("20")["roi"], 90.0)
 
 
 @unittest.skipUnless(DATA_PATH.exists(), "needs the real dataset")
