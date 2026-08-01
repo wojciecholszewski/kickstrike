@@ -1,5 +1,7 @@
 """Loading the Kickstarter dataset and the historical stats the game teaches."""
 
+from __future__ import annotations
+
 import csv
 import marshal
 import random
@@ -31,8 +33,13 @@ MIN_ODDS, MAX_ODDS = 1.05, 12.0
 MIN_SAMPLE = 300
 
 
-@dataclass(slots=True)
+@dataclass
 class Project:
+    # Declared by hand rather than via dataclass(slots=True), which needs 3.10.
+    # Worth keeping: the pool holds 326K of these.
+    __slots__ = ("name", "category", "subcategory", "country", "goal",
+                 "pledged", "backers", "days", "year", "funded")
+
     name: str
     category: str
     subcategory: str

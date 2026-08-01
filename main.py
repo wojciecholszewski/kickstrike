@@ -7,6 +7,8 @@ GitHub: https://github.com/wojciecholszewski
 X:      https://x.com/wojols
 """
 
+from __future__ import annotations
+
 import json
 import sys
 import textwrap
@@ -159,9 +161,10 @@ def show_result(game: Game, result: Result, before: float,
         print(f"\n{GREEN}{wrapped('That was the best value on the table.')}{RESET}")
     else:
         label = "ABC"[offers.index(best)]
-        print(f"\n{DIM}{wrapped(f'Best value was [{label}] {best.subcategory}, '
-                                f'about {game.stats.estimate(best) * 100:.0f}% likely '
-                                f'at ×{game.stats.odds(best):.2f}.')}{RESET}")
+        advice = (f"Best value was [{label}] {best.subcategory}, about "
+                  f"{game.stats.estimate(best) * 100:.0f}% likely "
+                  f"at ×{game.stats.odds(best):.2f}.")
+        print(f"\n{DIM}{wrapped(advice)}{RESET}")
     print(f"  {RULE}")
     ask("press enter ")
 

@@ -45,7 +45,7 @@ chmod +x kickstrike-macos-arm64 && ./kickstrike-macos-arm64
 
 ## Run from source
 
-Python 3.10+, no dependencies.
+Python 3.9+, no dependencies. That floor is deliberate — 3.9 is what macOS ships, so `git clone && python3 main.py` works without installing anything.
 
 ```bash
 git clone https://github.com/wojciecholszewski/kickstrike.git

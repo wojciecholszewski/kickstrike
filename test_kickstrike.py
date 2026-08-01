@@ -4,6 +4,8 @@ Most of these build a synthetic pool so they run without the 49 MB CSV.
 The balance test at the bottom needs the real data and is skipped without it.
 """
 
+from __future__ import annotations
+
 import random
 import unittest
 
